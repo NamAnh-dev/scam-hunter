@@ -1,0 +1,11 @@
+# Thư viện cho project Scam Hunter
+pandas>=2.0
+scikit-learn>=1.4
+joblib>=1.3
+tabulate>=0.9    # để pandas in bảng Markdown (to_markdown)
+fastapi>=0.110
+uvicorn>=0.29    # chạy API
+streamlit>=1.40  # giao diện web viết bằng Python
+httpx>=0.27      # cần cho TestClient khi chạy test API
+pytest>=8.0
+mcp>=2.3,<3       # MCP server cho AI gọi công cụ điều tra

@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+# Dữ liệu gốc không đưa lên GitHub (nặng, và có thể chứa thông tin cá nhân)
+data/raw/
+data/processed/
+# Model đã train (file nhị phân, train lại được bằng python -m src.train_url)
+models/
+# Database của web app (chứa tin nhắn người dùng gửi, đã che thông tin cá nhân)
+data/app.db
+# File tạm của công cụ kiểm tra chất lượng / độ phủ test
+.coverage
+.ruff_cache/
