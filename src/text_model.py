@@ -45,7 +45,12 @@ def keyword_score(texts) -> np.ndarray:
 
 # Số điện thoại đã bị che bằng chữ x, ví dụ "09xx.xxx.xxx", "1800.xxxx".
 # Bản public của VNPhish che số kiểu này, gần như chỉ ở tin lừa đảo -> model học nhầm "có xxx = lừa đảo".
-MASKED_PHONE = re.compile(r"\b\d[\dx.\-]{2,}x(?:[.\-]?[\dx])*", re.IGNORECASE)
+# Phần sau cho phép các nhóm cách nhau bằng dấu cách ("09xx xxx xxx"): mỗi nhóm thêm phải có ít nhất 2 ký tự,
+# chỉ gồm số và x, và có ít nhất một chữ x (để không nuốt chữ thường như "xin" hay năm "2024").
+MASKED_PHONE = re.compile(
+    r"\b\d[\dx.\-]{2,}x(?:[.\-]?[\dx])*(?:\s(?=[\dx]{2,}\b)\d*x[\dx]*\b)*",
+    re.IGNORECASE,
+)
 
 # Số tiền có dấu phân cách hàng nghìn, ví dụ "5,000,000 VND", "48.500.000đ".
 # Tin bình thường trong VNPhish hay viết "5,000,000 VND", tin lừa đảo hay viết "5.000.000đ"
@@ -61,6 +66,10 @@ def normalize_text(text: str) -> str:
         'gọi [PHONE] để nhận [MONEY]'
     """
     text = text.lower()
+    # Bước che thông tin cá nhân (src/pii.py) chạy trước và đã đổi SĐT thật thành "[PHONE]";
+    # viết thường xong thì thành "[phone]". Đổi lại chữ hoa để SĐT thật và SĐT đã che ra CÙNG một token
+    # (vectorizer dùng hàm này làm bước tiền xử lý nên không tự viết thường thêm lần nữa).
+    text = text.replace("[phone]", "[PHONE]")
     text = MASKED_PHONE.sub("[PHONE]", text)
     text = MONEY.sub("[MONEY]", text)
     return text

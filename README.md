@@ -4,10 +4,10 @@
 > Hai model nhỏ chấm điểm, một "điều tra viên" chạy từng công cụ kiểm tra và ghi lại bằng chứng,
 > thiếu bằng chứng thì chuyển người duyệt. Kèm trò chơi: bạn bè viết tin nhắn lừa để thử qua mặt AI.
 
-**In English:** Scam Hunter checks Vietnamese text messages and links for scams. Two small models (character TF-IDF + Logistic Regression for messages, URL features for links) and an 8-tool rule-based investigator add up scored evidence; uncertain cases go to a human review queue. On the VNPhish test set the combined checker flags 81.2% of scam messages, misses 1.3%, wrongly flags 6.1% of normal messages and sends 17.7% to human review. Includes a Streamlit app with a "Can you fool the AI?" game, a FastAPI API and an MCP server. Python, 137 tests.
+**In English:** Scam Hunter checks Vietnamese text messages and links for scams. Two small models (character TF-IDF + Logistic Regression for messages, URL features for links) and an 8-tool rule-based investigator add up scored evidence; uncertain cases go to a human review queue. On the VNPhish test set the combined checker flags 81.2% of scam messages, misses 1.3%, wrongly flags 6.1% of normal messages and sends 17.7% to human review. Includes a Streamlit app with a "Can you fool the AI?" game, a FastAPI API and an MCP server. Python, 144 tests.
 
 **Trạng thái:** bản MVP chạy được: web app 3 tab (Streamlit), API (FastAPI),
-MCP server cho AI gọi công cụ điều tra. Đã đo trên dữ liệu thật; 137 test, `ruff` không báo lỗi.
+MCP server cho AI gọi công cụ điều tra. Đã đo trên dữ liệu thật; 144 test, `ruff` không báo lỗi.
 Chưa có: so sánh LLM agent với điều tra viên luật cố định, Langfuse, deploy (xem "Bước tiếp theo").
 
 ## Kết quả chính: bộ kiểm tra gộp
@@ -57,6 +57,20 @@ Kết quả trên test (ngưỡng chọn trên validation). PR-AUC "trong nhóm"
 - Model được chọn tự động theo validation là Gradient Boosting, nhưng trên test thì Logistic Regression tốt hơn.
   Validation và test không đồng ý với nhau vì nhóm lừa đảo `.vn` rất nhỏ, nên con số dao động mạnh.
 
+**Ablation: bỏ hẳn đặc trưng đuôi tên miền thì sao?** (`python -m src.url_ablation`,
+[`reports/url_ablation.md`](reports/url_ablation.md)). Cùng dữ liệu, cùng cách chia, chỉ bỏ `is_vn_domain` và
+`has_suspicious_tld`:
+
+| Logistic Regression | PR-AUC tổng | PR-AUC trong nhóm `.vn` | Bắt được lừa đảo `.vn` | Báo nhầm web nước ngoài |
+| --- | ---: | ---: | ---: | ---: |
+| Tất cả đặc trưng | 0.924 | 0.504 | 36% | 86% |
+| Bỏ đặc trưng đuôi tên miền | 0.910 | 0.490 | 41% | 69% |
+
+Bỏ cờ đuôi tên miền chỉ làm PR-AUC tổng giảm nhẹ, nhưng bắt được nhiều link lừa đảo `.vn` hơn và báo nhầm web nước
+ngoài ít hơn hẳn (Gradient Boosting: bắt được 6% → 22%). Còn PR-AUC trong nhóm `.vn` gần như không đổi (~0,49):
+thông tin "đuôi `.vn`" vẫn lọt qua các đặc trưng khác (số dấu chấm, số tên miền con của `.com.vn`). Gốc của vấn đề
+là **thành phần dữ liệu** (đuôi tên miền gần như quyết định nhãn), không chỉ nằm ở một cột.
+
 **Kết luận:** chỉ nhìn chuỗi ký tự của link thì không đủ. Một link lừa đảo `.com.vn` trông rất giống web
 doanh nghiệp Việt bình thường. Cần thêm bằng chứng như tuổi tên miền, nội dung trang. Đó chính là việc
 của agent điều tra ở tuần 5–8. Chi tiết: [`reports/url_baseline.md`](reports/url_baseline.md).
@@ -93,6 +107,13 @@ bình thường, thì báo nhầm 99,3%. Nhìn các mẩu ký tự model dựa v
 
 Ngoài ra, nhãn "bình thường" của VNPhish gần như chỉ gồm thông báo ngân hàng, nên mọi văn bản khác bị coi là đáng ngờ.
 Bản v2 bỏ được đường tắt `xxx` nhưng chưa đủ; bản v3 thêm văn bản thật làm ví dụ bình thường.
+
+Lỗi tìm ra sau (21/12, nhờ regression test): bản v2 đổi số đã che thành `[PHONE]`, nhưng 107 tin trong VNPhish vốn đã
+có sẵn chữ `[PHONE]` và bị viết thường thành `[phone]`, còn số thật người dùng dán vào (được `src/pii.py` che thành
+`[PHONE]` rồi viết thường) cũng thành `[phone]`. Vectorizer dùng hàm chuẩn hoá làm bước tiền xử lý nên không tự viết
+thường lần nữa: model thấy **hai token khác nhau cho cùng ý "có số điện thoại"**, và dấu hiệu học từ số đã che
+không dùng được với tin thật. Đã gộp về một token, train lại: các số ở bảng trên không đổi, macro F1 4 nhãn
+0,982 → 0,987. Test `test_masked_and_real_phone_numbers_look_the_same_to_the_model` khoá lỗi này lại.
 
 **Bài học:** điểm cao trên dữ liệu do AI tạo không nói lên nhiều. Phải kiểm tra trên dữ liệu thật,
 và nhìn xem model đang dựa vào đâu. Chi tiết: [`reports/text_baseline.md`](reports/text_baseline.md).
@@ -237,6 +258,7 @@ scam-hunter/
 | Đặc trưng URL | `src/url_features.py` | Biến 1 link thành 19 con số (độ dài, số dấu gạch, có tên ngân hàng mà không phải web thật...). |
 | Đọc dữ liệu link | `src/data.py` | Đọc PhishVN, bỏ dòng trùng, dùng đúng cách chia train/val/test của tác giả. |
 | Model link | `src/url_model.py`, `src/train_url.py` | So luật, LR, Gradient Boosting, và bản cân bằng theo nhóm; đo theo từng nhóm tên miền. |
+| Ablation model link | `src/url_ablation.py` | Bỏ từng nhóm đặc trưng (đuôi tên miền, thương hiệu) rồi đo lại, ghi `reports/url_ablation.md`. |
 | Đọc dữ liệu tin nhắn | `src/messages.py` | Đọc VNPhish (kèm điểm chấm chất lượng) và bình luận thật từ ViSpamReviews. |
 | Model tin nhắn | `src/text_model.py`, `src/train_text.py` | TF-IDF ký tự + LR, chuẩn hoá văn bản, so 3 phiên bản. |
 | Điều tra viên | `src/investigator.py` | 8 công cụ kiểm tra, mỗi công cụ trả về một bằng chứng có điểm. |
@@ -245,7 +267,7 @@ scam-hunter/
 | Giao diện web | `app/streamlit_app.py` | Giao diện 3 tab viết bằng Streamlit (100% Python). |
 | API | `app/main.py` | API FastAPI cho chương trình khác gọi vào; xem `/docs` khi chạy `python -m uvicorn app.main:build_default_app --factory`. |
 | MCP server | `app/mcp_server.py` | 4 công cụ chỉ-đọc cho AI gọi: kiểm tra tin nhắn, điều tra link, đọc nội dung, che thông tin cá nhân. |
-| Test | `tests/` | 137 test, chạy bằng `pytest` (hầu hết dùng dữ liệu và model giả; 3 test giao diện cần model thật, tự bỏ qua nếu chưa có). |
+| Test | `tests/` | 144 test, chạy bằng `pytest` (hầu hết dùng dữ liệu và model giả; 3 test giao diện cần model thật, tự bỏ qua nếu chưa có). |
 
 ## Nguyên tắc an toàn
 

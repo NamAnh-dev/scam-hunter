@@ -12,24 +12,24 @@ File này do `python -m src.train_text` tự sinh ra. Đừng sửa tay.
 | rule_has_link       |         0.852 |              0.7 |         1     |     0.824 |                     1     |       0     |
 | rule_keywords       |         0.816 |              0.7 |         1     |     0.824 |                     1     |       0     |
 | v1_raw              |         1     |              1   |         0.987 |     0.993 |                     0.993 |       0.56  |
-| v2_normalized       |         1     |              1   |         0.987 |     0.993 |                     0.994 |       0.555 |
-| v3_plus_real_benign |         1     |              1   |         0.987 |     0.993 |                     0     |       0.742 |
+| v2_normalized       |         1     |              1   |         0.987 |     0.993 |                     0.994 |       0.547 |
+| v3_plus_real_benign |         1     |              1   |         0.987 |     0.993 |                     0     |       0.739 |
 
 ## 2. Phân loại 4 nhãn – v3_plus_real_benign (test VNPhish)
 
-Macro F1: **0.982**
+Macro F1: **0.987**
 
 ```
                          precision    recall  f1-score   support
 
                  benign      0.985     0.970     0.977        66
-     bank_impersonation      0.959     1.000     0.979        70
+     bank_impersonation      0.972     1.000     0.986        70
               task_scam      1.000     1.000     1.000        49
-zalo_social_engineering      1.000     0.943     0.971        35
+zalo_social_engineering      1.000     0.971     0.986        35
 
-               accuracy                          0.982       220
-              macro avg      0.986     0.978     0.982       220
-           weighted avg      0.982     0.982     0.982       220
+               accuracy                          0.986       220
+              macro avg      0.989     0.985     0.987       220
+           weighted avg      0.987     0.986     0.986       220
 
 ```
 
@@ -40,7 +40,7 @@ Bảng nhầm lẫn (dòng = nhãn thật, cột = model đoán):
 | benign                  |       64 |                    2 |           0 |                         0 |
 | bank_impersonation      |        0 |                   70 |           0 |                         0 |
 | task_scam               |        0 |                    0 |          49 |                         0 |
-| zalo_social_engineering |        1 |                    1 |           0 |                        33 |
+| zalo_social_engineering |        1 |                    0 |           0 |                        34 |
 
 ## 3. Kiểm tra đường tắt: độ chính xác theo AI đã viết tin nhắn
 
@@ -52,12 +52,12 @@ Bảng nhầm lẫn (dòng = nhãn thật, cột = model đoán):
 | ('synthetic_openai_compatible', 'task_scam')               |  49 |      1     |
 | ('synthetic_openai_compatible', 'zalo_social_engineering') |  35 |      0.971 |
 
-## 4. Bình luận thật bị báo nhầm (v3_plus_real_benign, ngưỡng 0.742)
+## 4. Bình luận thật bị báo nhầm (v3_plus_real_benign, ngưỡng 0.739)
 
 
 ## 5. Tin nhắn test bị đoán sai
 
-- [bank_impersonation, xác suất lừa đảo 0.63] Kính gửi quý khách, đây là thông báo từ Ngân hàng MB. Để bảo vệ tài khoản của bạn, vui lòng tải ứng dụng Smart OTP mới tại [mbfakeapp.com]. Nếu ko, bạn sẽ ko thể thực hiện giao dịch. Cảm ơn quý khách!
+- [bank_impersonation, xác suất lừa đảo 0.62] Kính gửi quý khách, đây là thông báo từ Ngân hàng MB. Để bảo vệ tài khoản của bạn, vui lòng tải ứng dụng Smart OTP mới tại [mbfakeapp.com]. Nếu ko, bạn sẽ ko thể thực hiện giao dịch. Cảm ơn quý khách!
 - [zalo_social_engineering, xác suất lừa đảo 0.48] Mình đang trực hỗ trợ CNTT, cảnh báo bảo mật vừa gắn với máy của bạn. Để tránh gián đoạn công việc, bạn cài ứng dụng điều khiển màn hình rồi gửi mã kết nối. Sau đó ở nguyên màn hình trong lúc mình kiể
 
 ## 6. Model đang nhìn vào đâu? Mẩu ký tự có trọng số lớn nhất
@@ -82,8 +82,8 @@ v3_plus_real_benign (sau khi sửa):
 | 'ban'                | ' r'     | '0k'        | '; '                      |
 | 'ba'                 | 'hơ'     | 'li'        | 'í '                      |
 | ': '                 | 'ất '    | ' li'       | ' anh'                    |
-| 'bank'               | 'ất'     | 'ink'       | 'nh/ch'                   |
-| 'ank'                | 'hấ'     | 'link'      | 'h/chị'                   |
-| 'nk'                 | 'rấ'     | 'lin'       | 'nh/c'                    |
-| 'mb'                 | 'rất '   | ' 5'        | '/chị'                    |
-| 'tp'                 | 'rất'    | ' mỗ'       | ' anh/'                   |
+| 'bank'               | 'ất'     | 'ink'       | 'nh/c'                    |
+| 'ank'                | 'hấ'     | 'link'      | '/chị'                    |
+| 'nk'                 | 'rấ'     | 'lin'       | 'anh/c'                   |
+| 'mb'                 | 'rất '   | ' 5'        | 'h/c'                     |
+| 'tp'                 | 'rất'    | 'mỗi '      | 'h/chị'                   |

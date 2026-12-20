@@ -108,3 +108,22 @@ def test_load_real_reviews_keeps_only_normal_reviews(tmp_path):
 
     assert load_real_reviews(path, split="test") == ["Hàng tốt"]
     assert load_real_reviews(path, split="train", n=5) == ["Giao nhanh"]
+
+
+# --- Regression: lỗi "đường tắt xxx" không được quay lại --------------------------
+# Bản public của VNPhish che SĐT bằng chữ x (gần như chỉ ở tin lừa đảo), nên model v1 học "có xxx = lừa đảo".
+# Trong quy trình thật, tin nhắn qua redact_pii (che SĐT thật) rồi mới normalize_text: số đã che và số thật
+# phải ra CÙNG một token, nếu không model lại phân biệt được "tin từ bộ dữ liệu" với "tin người dùng dán vào".
+
+@pytest.mark.parametrize("masked, real", [
+    ("Gọi 09xx.xxx.xxx ngay", "Gọi 0912.345.678 ngay"),
+    ("Gọi 09xxxxxxxx.", "Gọi 0912345678."),
+    ("Liên hệ 09xx xxx xxx để nhận quà", "Liên hệ 0912 345 678 để nhận quà"),
+])
+def test_masked_and_real_phone_numbers_look_the_same_to_the_model(masked, real):
+    from src.pii import redact_pii
+
+    def pipeline(text):
+        return normalize_text(redact_pii(text).text)
+
+    assert pipeline(masked) == pipeline(real)
