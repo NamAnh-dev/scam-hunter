@@ -6,7 +6,7 @@
 
 **In English:** Scam Hunter checks Vietnamese text messages and links for scams. Two small models (character TF-IDF + Logistic Regression for messages, URL features for links) and an 8-tool rule-based investigator add up scored evidence; uncertain cases go to a human review queue. On the VNPhish test set the combined checker flags 81.2% of scam messages, misses 1.3%, wrongly flags 6.1% of normal messages and sends 17.7% to human review. Includes a Streamlit app with a "Can you fool the AI?" game, a FastAPI API and an MCP server. Python, 137 tests.
 
-**Trạng thái:** bản MVP chạy được, viết hoàn toàn bằng Python: web app 3 tab (Streamlit), API (FastAPI),
+**Trạng thái:** bản MVP chạy được: web app 3 tab (Streamlit), API (FastAPI),
 MCP server cho AI gọi công cụ điều tra. Đã đo trên dữ liệu thật; 137 test, `ruff` không báo lỗi.
 Chưa có: so sánh LLM agent với điều tra viên luật cố định, Langfuse, deploy (xem "Bước tiếp theo").
 
@@ -22,9 +22,9 @@ Chưa có: so sánh LLM agent với điều tra viên luật cố định, Langf
 | Bình luận mua sắm thật bị kết luận "lừa đảo" | 0,0% |
 | Tỉ lệ phải chuyển người duyệt | 17,7% |
 
-Ngưỡng điểm và trọng số công cụ do mình đặt bằng phán đoán, **không** chỉnh theo tập test.
+Ngưỡng điểm và trọng số công cụ do mình đặt bằng phán đoán, không chỉnh theo tập test.
 Hai tin lừa bị bỏ sót trên test thuộc kiểu "tải app OTP giả" và "cài app điều khiển màn hình".
-Mình cố ý **không** thêm luật cho hai kiểu này vì chỉ thấy chúng trên test; đây là việc cho vòng sau,
+Mình cố ý không thêm luật cho hai kiểu này vì chỉ thấy chúng trên test; đây là việc cho vòng sau,
 dựa trên dữ liệu khác (ví dụ tin thu được từ trò chơi).
 
 ## Kết quả model link: PR-AUC 0.92, nhưng chủ yếu nhờ đuôi `.vn`
@@ -48,8 +48,8 @@ Kết quả trên test (ngưỡng chọn trên validation). PR-AUC "trong nhóm"
 | random (tham chiếu) | 0.423 | 0.029 | 0.745 | – | – |
 
 Đọc bảng này thế nào:
-- PR-AUC tổng 0.92 nghe rất tốt, nhưng **chia theo nhóm** mới thấy: model gần như coi "đuôi `.vn` = an toàn".
-  Gradient Boosting chỉ bắt được **6%** link lừa đảo đuôi `.vn`, ví dụ
+- PR-AUC tổng 0.92 nghe rất tốt, nhưng chia theo nhóm mới thấy: model gần như coi "đuôi `.vn` = an toàn".
+  Gradient Boosting chỉ bắt được 6% link lừa đảo đuôi `.vn`, ví dụ
   `vpbank.hotrokhachhang-khuyenmaithethang11.com.vn`. Trong khi đó, web nước ngoài bình thường bị báo nhầm khoảng 86%.
 - Logistic Regression xếp hạng tốt nhất trong cả hai nhóm (0.504 so với random 0.029 trong nhóm `.vn`).
 - Cân bằng trọng số theo nhóm giúp bắt được nhiều link lừa đảo `.vn` hơn (6% lên 62%), nhưng xếp hạng kém đi.
@@ -61,7 +61,7 @@ Kết quả trên test (ngưỡng chọn trên validation). PR-AUC "trong nhóm"
 doanh nghiệp Việt bình thường. Cần thêm bằng chứng như tuổi tên miền, nội dung trang. Đó chính là việc
 của agent điều tra ở tuần 5–8. Chi tiết: [`reports/url_baseline.md`](reports/url_baseline.md).
 
-Lưu ý trung thực: lần chạy đầu, mình đã nhìn các link bị bỏ sót trên **test** rồi mới thêm tên ngân hàng
+Lưu ý trung thực: lần chạy đầu, mình đã nhìn các link bị bỏ sót trên test rồi mới thêm tên ngân hàng
 và từ khoá (`hotro`, `khachhang`, `uudai`...). Vì vậy kết quả test sau khi thêm hơi lạc quan.
 Từ lần sau, báo cáo chỉ in ví dụ lỗi trên validation.
 
@@ -132,7 +132,7 @@ pip install -r requirements.txt
 python -m streamlit run app/streamlit_app.py
 ```
 
-Trình duyệt tự mở **http://localhost:8501**. Thử 3 tab:
+Trình duyệt tự mở http://localhost:8501. Thử 3 tab:
 
 | Tab | Làm gì |
 | --- | --- |
@@ -156,7 +156,7 @@ python -m src.train_url        # train model link     -> reports/url_baseline.md
 ## Dùng với AI qua MCP
 
 MCP (Model Context Protocol) là chuẩn chung để AI gọi công cụ bên ngoài. Server của project đưa ra 4 công cụ
-**chỉ đọc** (không mở web, không gửi gì ra mạng, luôn che thông tin cá nhân):
+chỉ đọc (không mở web, không gửi gì ra mạng, luôn che thông tin cá nhân):
 
 | Công cụ | Làm gì |
 | --- | --- |
@@ -165,13 +165,13 @@ MCP (Model Context Protocol) là chuẩn chung để AI gọi công cụ bên ng
 | `check_text_signals` | Đọc nội dung: đòi OTP? mồi tiền? hối thúc? |
 | `redact_personal_info` | Che số điện thoại, email, số tài khoản |
 
-Kết nối với **Claude Code** (gõ trong terminal):
+Kết nối với Claude Code (gõ trong terminal):
 
 ```powershell
 claude mcp add scam-hunter -- python <đường dẫn tới thư mục>/scam-hunter/app/mcp_server.py
 ```
 
-Hoặc **Claude Desktop**: thêm vào file cấu hình `claude_desktop_config.json`:
+Hoặc Claude Desktop: thêm vào file cấu hình `claude_desktop_config.json`:
 
 ```json
 {
@@ -201,7 +201,7 @@ PhishVN phải tải bằng tay: vào https://data.mendeley.com/datasets/b97hxbx
 Hai lưu ý từ tác giả mà code đã làm theo: dùng cách chia có sẵn (theo thời gian và tên miền, tránh rò rỉ),
 và bỏ `http(s)://` trước khi tính đặc trưng, vì có https hay không là do cách thu thập.
 
-VNPhish là tin nhắn **do AI viết** dựa trên cảnh báo lừa đảo thật, không phải tin nhắn thật,
+VNPhish là tin nhắn do AI viết dựa trên cảnh báo lừa đảo thật, không phải tin nhắn thật,
 và giấy phép không cho dùng thương mại.
 
 ## Ví dụ dùng trong code
@@ -249,22 +249,22 @@ scam-hunter/
 
 ## Nguyên tắc an toàn
 
-- Che thông tin cá nhân **trước** mọi bước xử lý khác; không lưu tin nhắn gốc.
+- Che thông tin cá nhân trước mọi bước xử lý khác; không lưu tin nhắn gốc.
 - Agent (sau này) không đăng nhập, không gửi form, không nhập OTP vào trang nghi lừa đảo.
 - Kết quả chỉ là cảnh báo, không phải kết luận chắc chắn.
 
 ## Giới hạn đã biết
 
-- Model tin nhắn mới chỉ được chấm trên tin nhắn do AI viết và bình luận mua sắm. **Chưa có tin nhắn
-  bình thường thật** (SMS ngân hàng, giao hàng, tin nhắn bạn bè) để đo báo nhầm. Trò chơi
+- Model tin nhắn mới chỉ được chấm trên tin nhắn do AI viết và bình luận mua sắm. Chưa có tin nhắn
+  bình thường thật (SMS ngân hàng, giao hàng, tin nhắn bạn bè) để đo báo nhầm. Trò chơi
   "Lừa được AI không?" sẽ thu thêm dữ liệu thật.
 - Bản v3 học "bình luận mua sắm = bình thường", nên có thể vẫn nghi oan tin nhắn ngân hàng thật.
 - Thử nhanh bằng tay 8 tin nhắn tự viết (không phải phép đo thống kê): v3 bắt được tin giả danh ngân hàng
-  có link lạ, không nghi oan 5 tin bình thường, nhưng **bỏ sót** 2 tin lừa ngắn kiểu nói chuyện
+  có link lạ, không nghi oan 5 tin bình thường, nhưng bỏ sót 2 tin lừa ngắn kiểu nói chuyện
   ("làm nhiệm vụ like video", "gửi em mã 6 số để lấy lại zalo"). Đây đúng là loại tin trò chơi cần thu thêm.
 - Số tiền viết liền từ 8 chữ số (ví dụ `15000000đ`) bị che nhầm thành `[ACCOUNT]`. Viết `15.000.000đ` thì không bị.
 - Chưa che tên người và địa chỉ (cần model nhận diện thực thể, để sau).
-- Giả thuyết "link lừa đảo hay có đường dẫn dài" đã kiểm tra và **sai**: trong PhishVN gần như
+- Giả thuyết "link lừa đảo hay có đường dẫn dài" đã kiểm tra và sai: trong PhishVN gần như
   link nào cũng chỉ là tên miền (dưới 1% có đường dẫn). Đường tắt thật sự là đuôi `.vn` và `www.`
   (46% link lừa đảo có `www.` so với 0,6% link bình thường; code đã bỏ `www.` trước khi tính đặc trưng).
 - Model link không phân biệt tốt web nước ngoài bình thường với web lừa đảo nước ngoài ở ngưỡng hiện tại.
@@ -274,7 +274,7 @@ scam-hunter/
 
 ## Bước tiếp theo
 
-1. Cho 5–10 người bạn chơi "Lừa được AI không?", duyệt các tin, rồi đo lại model trên **tin người thật viết**.
+1. Cho 5–10 người bạn chơi "Lừa được AI không?", duyệt các tin, rồi đo lại model trên tin người thật viết.
 2. Đã có MCP server. Bước tiếp: chạy một LLM agent gọi các công cụ này trên cùng bộ test và so với
    điều tra viên luật cố định (độ chính xác, số lần gọi công cụ, thời gian, chi phí). Cần API key của một dịch vụ LLM.
 3. Thêm công cụ an toàn: tra tuổi tên miền (RDAP/WHOIS), không bao giờ mở trang lừa đảo trực tiếp.
