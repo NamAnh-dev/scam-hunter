@@ -6,18 +6,21 @@ File này do `python -m src.evaluate_checker` tự sinh ra. Đừng sửa tay.
 
 | Chỉ số | Giá trị |
 | --- | ---: |
-| Tin lừa đảo bị kết luận 'lừa đảo' | 81.2% |
+| Tin lừa đảo bị kết luận 'lừa đảo' | 80.5% |
 | Tin lừa đảo bị bỏ sót ('an toàn') | 1.3% |
-| Tin bình thường (VNPhish) bị kết luận 'lừa đảo' | 6.1% |
+| Tin bình thường (VNPhish) bị kết luận 'lừa đảo' | 3.0% |
 | Bình luận thật bị kết luận 'lừa đảo' | 0.0% |
-| Tỉ lệ phải chuyển người duyệt (VNPhish test) | 17.7% |
+| Tỉ lệ phải chuyển người duyệt (VNPhish test) | 15.0% |
+| KHÔNG DẤU: tin lừa đảo bị kết luận 'lừa đảo' | 73.4% |
+| KHÔNG DẤU: tin lừa đảo bị bỏ sót ('an toàn') | 1.9% |
+| KHÔNG DẤU: tin bình thường bị kết luận 'lừa đảo' | 1.5% |
 
 ## Kết luận theo nhãn thật (VNPhish test, mỗi dòng cộng lại = 100%)
 
 | label                   |   lua_dao |   chua_chac |   an_toan |   n |
 |:------------------------|----------:|------------:|----------:|----:|
-| bank_impersonation      |     0.886 |       0.1   |     0.014 |  70 |
-| benign                  |     0.061 |       0.182 |     0.758 |  66 |
+| bank_impersonation      |     0.871 |       0.114 |     0.014 |  70 |
+| benign                  |     0.03  |       0.076 |     0.894 |  66 |
 | task_scam               |     0.796 |       0.204 |     0     |  49 |
 | zalo_social_engineering |     0.686 |       0.286 |     0.029 |  35 |
 
@@ -26,8 +29,8 @@ File này do `python -m src.evaluate_checker` tự sinh ra. Đừng sửa tay.
 |           |   tỉ lệ |
 |:----------|--------:|
 | lua_dao   |   0     |
-| chua_chac |   0.006 |
-| an_toan   |   0.993 |
+| chua_chac |   0.005 |
+| an_toan   |   0.995 |
 
 ## Tin lừa đảo bị bỏ sót (tối đa 10)
 

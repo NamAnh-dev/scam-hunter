@@ -25,6 +25,7 @@ from src.investigator import (
     LINK_TOOLS,
     TEXT_TOOLS,
     Evidence,
+    check_official_domain,
     check_text_model,
     check_url_model,
 )
@@ -39,7 +40,7 @@ URL_MODEL_PATH = PROJECT_ROOT / "models" / "url_model.joblib"
 
 SCAM_POINTS = 3
 SAFE_POINTS = 0
-MAX_LINKS = 5   # chỉ điều tra tối đa 5 link khác nhau, để tin nhắn dài không làm app chậm
+MAX_LINKS = 5   # chỉ điều tra tối đa 5 link khác nhau, để tin nhắn dài không làm app chậm (xem pick_links)
 
 VERDICT_LABELS = {
     "lua_dao": "Lừa đảo",
@@ -96,11 +97,22 @@ def strongest_per_tool(evidence: list[Evidence]) -> list[Evidence]:
     return list(strongest.values())
 
 
-def decide(total_points: int) -> str:
-    """Từ tổng điểm bằng chứng ra kết luận."""
+def pick_links(urls: list[str]) -> tuple[list[str], int]:
+    """Chọn link để điều tra. Trả về (tối đa MAX_LINKS link khác nhau, số link bị bỏ lại).
+
+    Link không phải web chính thức được xét TRƯỚC: nếu chỉ lấy 5 link đầu tiên, kẻ lừa đặt 5 link
+    google.com, tiki.vn... lên trước là link xấu không bao giờ bị kiểm tra.
+    """
+    unique = list(dict.fromkeys(urls))   # bỏ link trùng, giữ thứ tự xuất hiện
+    unique.sort(key=lambda url: check_official_domain(url) is not None)   # False (0) đứng trước True (1)
+    return unique[:MAX_LINKS], max(0, len(unique) - MAX_LINKS)
+
+
+def decide(total_points: int, skipped_links: int = 0) -> str:
+    """Từ tổng điểm bằng chứng ra kết luận. Còn link chưa kiểm tra thì không được nói là an toàn."""
     if total_points >= SCAM_POINTS:
         return "lua_dao"
-    if total_points <= SAFE_POINTS:
+    if total_points <= SAFE_POINTS and skipped_links == 0:
         return "an_toan"
     return "chua_chac"
 
@@ -135,9 +147,10 @@ class ScamChecker:
 
         # Bước 3: từng đường link
         all_urls = [part for is_url, part in split_by_urls(clean_text) if is_url]
-        urls = list(dict.fromkeys(all_urls))[:MAX_LINKS]   # bỏ link trùng, giữ thứ tự xuất hiện
+        urls, skipped_links = pick_links(all_urls)
         links = []
-        steps.append(f"Tìm thấy {len(urls)} đường link khác nhau")
+        steps.append(f"Tìm thấy {len(urls) + skipped_links} đường link khác nhau"
+                     + (f", chưa kiểm tra {skipped_links} link" if skipped_links else ""))
         for url in urls:
             probability = self.url_probability(url)
             links.append({"url": url, "model_probability": round(probability, 3)})
@@ -154,7 +167,7 @@ class ScamChecker:
         evidence = [e for e in evidence if e is not None]   # bỏ các công cụ không tìm thấy gì
         evidence = strongest_per_tool(evidence)
         total = sum(e.points for e in evidence)
-        verdict = decide(total)
+        verdict = decide(total, skipped_links)
         steps.append(f"Tổng điểm bằng chứng: {total} -> {VERDICT_LABELS[verdict]}")
 
         return CheckResult(clean_text, verdict, total, text_probability, links, evidence, steps)

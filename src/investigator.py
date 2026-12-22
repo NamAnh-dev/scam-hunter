@@ -53,6 +53,17 @@ def prepare_text(text: str) -> str:
     return unicodedata.normalize("NFC", text).lower()
 
 
+def remove_accents(text: str) -> str:
+    """Bỏ dấu tiếng Việt: "khóa" -> "khoa", "đọc" -> "doc"."""
+    decomposed = unicodedata.normalize("NFD", text.replace("đ", "d").replace("Đ", "D"))
+    return "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+
+
+def has_no_accents(text: str) -> bool:
+    """Cả tin không có dấu nào? SMS thật hay viết kiểu này: "Vui long cung cap ma OTP"."""
+    return remove_accents(text) == unicodedata.normalize("NFC", text)
+
+
 # ---------------------------------------------------------------------------
 # Công cụ cho đường link
 # ---------------------------------------------------------------------------
@@ -137,7 +148,8 @@ def check_url_model(probability: float) -> Evidence | None:
 SECRET_WORDS = (r"(mã otp|otp|mật khẩu|mã xác (?:nhận|thực|minh)|từ khôi phục"
                 r"|cụm từ bí mật|mã pin|cccd|mã 6 số)")
 REQUEST_PATTERN = re.compile(
-    r"(gửi|cung cấp|nhập|đọc|báo|cho (?:em|anh|chị|mình) xin|chụp)[^.!?\n]{0,40}" + SECRET_WORDS)
+    # "(?<!thông )báo": "thông báo mã OTP của quý khách là..." là tin THẬT của ngân hàng, không phải đòi mã
+    r"(gửi|cung cấp|nhập|đọc|(?<!thông )báo|cho (?:em|anh|chị|mình) xin|chụp)[^.!?\n]{0,40}" + SECRET_WORDS)
 WARNING_PATTERN = re.compile(
     r"\b(không|đừng|tuyệt đối không|ko|k)\s+(?:được\s+)?(cung cấp|chia sẻ|gửi|tiết lộ)[^.!?\n]{0,40}"
     r"(mã|otp|mật khẩu|ai)")
@@ -153,19 +165,40 @@ URGENCY_WORDS = [
     "trong 24", "hết hạn", "trước khi", "kẻo",
 ]
 
+# Bản không dấu của các luật trên, chỉ dùng khi CẢ TIN không có dấu. Bỏ dấu thì nhiều chữ khác nhau thành
+# giống nhau, nên phải loại các chữ dễ nhầm: "ngay" (ngày / ngay), "gap" (gặp / gấp), "keo" (kéo / kẻo),
+# và "bao ve", "bao mat", "bao dam" (bảo vệ / bảo mật / bảo đảm, không phải "báo").
+REQUEST_PLAIN = re.compile(
+    remove_accents(REQUEST_PATTERN.pattern).replace("(?<!thong )bao", "(?<!thong )bao(?! (?:ve|mat|dam))"))
+WARNING_PLAIN = re.compile(remove_accents(WARNING_PATTERN.pattern))
+NEGATION_PLAIN = re.compile(remove_accents(NEGATION_BEFORE.pattern))
+AMBIGUOUS_WITHOUT_ACCENTS = {"ngay", "gap", "keo"}
+
+
+def find_words(words: list[str], text: str) -> list[str]:
+    """Các từ khoá có trong tin. Tin không dấu thì so với từ khoá đã bỏ dấu (trừ các chữ dễ nhầm)."""
+    if has_no_accents(text):
+        plain_words = dict.fromkeys(remove_accents(word) for word in words)   # bỏ trùng, giữ thứ tự
+        words = [word for word in plain_words if word not in AMBIGUOUS_WITHOUT_ACCENTS]
+    return [word for word in words if word in text]
+
 
 def check_sensitive_request(text: str) -> Evidence | None:
     """Tin nhắn có đòi mã OTP / mật khẩu / từ khôi phục ví không? Hay chỉ là câu dặn đừng cung cấp?"""
     lower = prepare_text(text)
+    if has_no_accents(lower):
+        request, warning, negation = REQUEST_PLAIN, WARNING_PLAIN, NEGATION_PLAIN
+    else:
+        request, warning, negation = REQUEST_PATTERN, WARNING_PATTERN, NEGATION_BEFORE
 
     # Xét yêu cầu trước: kẻ lừa hay viết "đọc mã OTP cho nhân viên, không chia sẻ cho ai khác".
     # Nếu xét câu dặn trước thì tin này bị coi là an toàn. Bỏ qua yêu cầu nằm ngay sau từ phủ định.
-    for match in REQUEST_PATTERN.finditer(lower):
+    for match in request.finditer(lower):
         words_before = lower[max(0, match.start() - 20):match.start()]
-        if not NEGATION_BEFORE.search(words_before):
+        if not negation.search(words_before):
             return Evidence("sensitive_request", f'Đòi thông tin bí mật: "{match.group(0)}"', 3)
 
-    if WARNING_PATTERN.search(lower):
+    if warning.search(lower):
         return Evidence("sensitive_request",
                         "Có câu dặn KHÔNG cung cấp mã / mật khẩu (thường gặp trong tin nhắn thật)", -2)
     return None
@@ -174,7 +207,7 @@ def check_sensitive_request(text: str) -> Evidence | None:
 def check_money_bait(text: str) -> Evidence | None:
     """Có mồi tiền bạc kiểu "việc nhẹ lương cao", "hoa hồng", "trúng thưởng" không?"""
     lower = prepare_text(text)
-    found = [word for word in MONEY_BAIT_WORDS if word in lower]
+    found = find_words(MONEY_BAIT_WORDS, lower)
     if found:
         return Evidence("money_bait", "Mồi tiền bạc: " + ", ".join(found[:3]), 2)
     return None
@@ -183,7 +216,7 @@ def check_money_bait(text: str) -> Evidence | None:
 def check_urgency(text: str) -> Evidence | None:
     """Có hối thúc, doạ dẫm để người đọc không kịp suy nghĩ không?"""
     lower = prepare_text(text)
-    found = [word for word in URGENCY_WORDS if word in lower]
+    found = find_words(URGENCY_WORDS, lower)
     if found:
         return Evidence("urgency", "Lời lẽ hối thúc: " + ", ".join(found[:3]), 1)
     return None

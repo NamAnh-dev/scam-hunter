@@ -7,19 +7,24 @@ Kết quả:
     reports/text_baseline.md     so sánh, phân tích lỗi, kiểm tra trên văn bản thật
     models/text_model.joblib     model cuối cùng
 
-Ba phiên bản được so sánh (mỗi bản sửa một vấn đề của bản trước):
+Bốn phiên bản được so sánh (mỗi bản sửa một vấn đề của bản trước):
     v1_raw               TF-IDF + LR trên VNPhish, không xử lý gì thêm
     v2_normalized        đổi số điện thoại đã che ("09xx.xxx.xxx") thành [PHONE],
                          số tiền thành [MONEY], để model không học cách VIẾT số
     v3_plus_real_benign  v2 + thêm 2.000 bình luận mua sắm THẬT làm ví dụ "bình thường",
                          vì nhãn benign của VNPhish chỉ toàn thông báo ngân hàng
+    v4_plus_no_accents   v3 + bản BỎ DẤU của mọi ví dụ train (cả lừa đảo lẫn bình thường, cùng nhãn),
+                         vì SMS thật hay viết không dấu mà dữ liệu train gần như toàn tin có dấu
 
-Mỗi bản được chấm trên 2 thứ:
+Mỗi bản được chấm trên 3 thứ:
     - test của VNPhish (tin nhắn do AI viết)
+    - cùng tập test đó nhưng bỏ hết dấu (cột no_accents_...), vẫn dùng ngưỡng chọn trên validation CÓ dấu
     - bình luận mua sắm thật trong phần TEST của ViSpamReviews (không trùng phần đã train)
       -> bao nhiêu % bị báo nhầm là lừa đảo? Càng thấp càng tốt.
 """
 
+import sys
+from functools import partial
 from pathlib import Path
 
 import joblib
@@ -27,6 +32,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import classification_report, confusion_matrix, f1_score
 
+from src.investigator import remove_accents
 from src.messages import LABELS, load_real_reviews, load_vnphish
 from src.text_model import build_text_model, has_link, keyword_score, scam_probability, top_features
 from src.url_model import evaluate, pick_threshold
@@ -36,22 +42,26 @@ MODEL_PATH = Path("models/text_model.joblib")
 N_EXTRA_BENIGN = 2000
 
 
-def score_row(name, val_scores, test_scores, review_scores, y_val, y_test) -> dict:
+def score_row(name, score, val, test, test_plain, test_reviews) -> dict:
     """Chọn ngưỡng trên validation, rồi đo trên test và trên bình luận thật."""
-    threshold = pick_threshold(y_val, val_scores)
-    m = evaluate(y_test, test_scores, threshold)
+    threshold = pick_threshold(val["is_scam"], score(val["text"]))
+    m = evaluate(test["is_scam"], score(test["text"]), threshold)
+    plain = evaluate(test["is_scam"], score(test_plain), threshold)
     return {
         "model": name,
         "test_pr_auc": m["pr_auc"],
         "test_precision": m["precision"],
         "test_recall": m["recall"],
         "test_f1": m["f1"],
-        "real_review_false_alarm": float(np.mean(review_scores >= threshold)),
+        "no_accents_precision": plain["precision"],
+        "no_accents_recall": plain["recall"],
+        "real_review_false_alarm": float(np.mean(score(test_reviews) >= threshold)),
         "threshold": threshold,
     }
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")
     df = load_vnphish()
     train = df[df["split"] == "train"]
     val = df[df["split"] == "validation"]
@@ -61,39 +71,38 @@ def main():
     print(f"VNPhish: train {len(train)}, validation {len(val)}, test {len(test)}")
     print(f"Bình luận thật: {len(extra_benign)} thêm vào train, {len(test_reviews)} để kiểm tra")
 
-    y_val, y_test = val["is_scam"], test["is_scam"]
+    test_plain = test["text"].map(remove_accents)
     rows = []
 
     # --- Luật đơn giản (không cần học) ---------------------------------------
     for name, rule in [("rule_has_link", has_link), ("rule_keywords", keyword_score)]:
-        rows.append(score_row(name, rule(val["text"]), rule(test["text"]), rule(test_reviews),
-                              y_val, y_test))
+        rows.append(score_row(name, rule, val, test, test_plain, test_reviews))
 
-    # --- Ba phiên bản model ----------------------------------------------------
+    # --- Bốn phiên bản model ----------------------------------------------------
     train_v3_text = pd.concat([train["text"], pd.Series(extra_benign)], ignore_index=True)
     train_v3_label = pd.concat([train["label"], pd.Series(["benign"] * len(extra_benign))],
                                ignore_index=True)
+    # Thêm bản không dấu của CẢ hai lớp: nếu chỉ thêm cho tin lừa đảo, model sẽ học "không dấu = lừa đảo"
+    train_v4_text = pd.concat([train_v3_text, train_v3_text.map(remove_accents)], ignore_index=True)
+    train_v4_label = pd.concat([train_v3_label, train_v3_label], ignore_index=True)
     versions = {
         "v1_raw": (build_text_model(normalize=False), train["text"], train["label"]),
         "v2_normalized": (build_text_model(normalize=True), train["text"], train["label"]),
         "v3_plus_real_benign": (build_text_model(normalize=True), train_v3_text, train_v3_label),
+        "v4_plus_no_accents": (build_text_model(normalize=True), train_v4_text, train_v4_label),
     }
     models = {}
     for name, (model, texts, labels) in versions.items():
         print(f"Đang train {name}...")
         model.fit(texts, labels)
         models[name] = model
-        rows.append(score_row(name,
-                              scam_probability(model, val["text"]),
-                              scam_probability(model, test["text"]),
-                              scam_probability(model, test_reviews),
-                              y_val, y_test))
+        rows.append(score_row(name, partial(scam_probability, model), val, test, test_plain, test_reviews))
 
     table = pd.DataFrame(rows).round(3)
     print(table.to_string(index=False))
 
     # --- Phân tích chi tiết cho phiên bản cuối --------------------------------
-    final_name = "v3_plus_real_benign"
+    final_name = "v4_plus_no_accents"
     model = models[final_name]
     threshold = float(table.loc[table["model"] == final_name, "threshold"].iloc[0])
     details = analyse(model, threshold, test, test_reviews)

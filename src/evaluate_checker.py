@@ -11,11 +11,13 @@ Với bộ kiểm tra, có 3 kết quả chứ không phải 2: lừa đảo / c
 "Chưa chắc" không tính là sai, nhưng tốn công người duyệt, nên cũng phải đo.
 """
 
+import sys
 from pathlib import Path
 
 import pandas as pd
 
 from src.checker import ScamChecker
+from src.investigator import remove_accents
 from src.messages import load_real_reviews, load_vnphish
 
 REPORT_PATH = Path("reports/checker_eval.md")
@@ -30,6 +32,7 @@ def verdict_table(verdicts: pd.Series, groups: pd.Series) -> pd.DataFrame:
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")
     checker = ScamChecker()
 
     test = load_vnphish().query("split == 'test'").reset_index(drop=True)
@@ -48,6 +51,14 @@ def main():
             (test.query("is_scam == 0")["verdict"] == "lua_dao").mean(),
         "Bình luận thật bị kết luận 'lừa đảo'": (review_verdicts == "lua_dao").mean(),
         "Tỉ lệ phải chuyển người duyệt (VNPhish test)": (test["verdict"] == "chua_chac").mean(),
+    }
+    # SMS thật hay viết không dấu: bỏ dấu cả tập test rồi đo lại
+    plain_verdicts = pd.Series([checker.check(remove_accents(text)).verdict for text in test["text"]])
+    is_scam = test["is_scam"] == 1
+    summary |= {
+        "KHÔNG DẤU: tin lừa đảo bị kết luận 'lừa đảo'": (plain_verdicts[is_scam] == "lua_dao").mean(),
+        "KHÔNG DẤU: tin lừa đảo bị bỏ sót ('an toàn')": (plain_verdicts[is_scam] == "an_toan").mean(),
+        "KHÔNG DẤU: tin bình thường bị kết luận 'lừa đảo'": (plain_verdicts[~is_scam] == "lua_dao").mean(),
     }
     for name, value in summary.items():
         print(f"{name}: {value:.1%}")

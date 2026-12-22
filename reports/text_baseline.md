@@ -7,15 +7,16 @@ File này do `python -m src.train_text` tự sinh ra. Đừng sửa tay.
 
 ## 1. So sánh (ngưỡng chọn trên validation)
 
-| model               |   test_pr_auc |   test_precision |   test_recall |   test_f1 |   real_review_false_alarm |   threshold |
-|:--------------------|--------------:|-----------------:|--------------:|----------:|--------------------------:|------------:|
-| rule_has_link       |         0.852 |              0.7 |         1     |     0.824 |                     1     |       0     |
-| rule_keywords       |         0.816 |              0.7 |         1     |     0.824 |                     1     |       0     |
-| v1_raw              |         1     |              1   |         0.987 |     0.993 |                     0.993 |       0.56  |
-| v2_normalized       |         1     |              1   |         0.987 |     0.993 |                     0.994 |       0.547 |
-| v3_plus_real_benign |         1     |              1   |         0.987 |     0.993 |                     0     |       0.739 |
+| model               |   test_pr_auc |   test_precision |   test_recall |   test_f1 |   no_accents_precision |   no_accents_recall |   real_review_false_alarm |   threshold |
+|:--------------------|--------------:|-----------------:|--------------:|----------:|-----------------------:|--------------------:|--------------------------:|------------:|
+| rule_has_link       |         0.852 |              0.7 |         1     |     0.824 |                  0.7   |               1     |                     1     |       0     |
+| rule_keywords       |         0.816 |              0.7 |         1     |     0.824 |                  0.7   |               1     |                     1     |       0     |
+| v1_raw              |         1     |              1   |         0.987 |     0.993 |                  0.969 |               1     |                     0.993 |       0.56  |
+| v2_normalized       |         1     |              1   |         0.987 |     0.993 |                  0.968 |               0.994 |                     0.994 |       0.547 |
+| v3_plus_real_benign |         1     |              1   |         0.987 |     0.993 |                  1     |               0.597 |                     0     |       0.739 |
+| v4_plus_no_accents  |         1     |              1   |         0.987 |     0.993 |                  1     |               0.974 |                     0     |       0.745 |
 
-## 2. Phân loại 4 nhãn – v3_plus_real_benign (test VNPhish)
+## 2. Phân loại 4 nhãn – v4_plus_no_accents (test VNPhish)
 
 Macro F1: **0.987**
 
@@ -52,13 +53,13 @@ Bảng nhầm lẫn (dòng = nhãn thật, cột = model đoán):
 | ('synthetic_openai_compatible', 'task_scam')               |  49 |      1     |
 | ('synthetic_openai_compatible', 'zalo_social_engineering') |  35 |      0.971 |
 
-## 4. Bình luận thật bị báo nhầm (v3_plus_real_benign, ngưỡng 0.739)
+## 4. Bình luận thật bị báo nhầm (v4_plus_no_accents, ngưỡng 0.745)
 
 
 ## 5. Tin nhắn test bị đoán sai
 
 - [bank_impersonation, xác suất lừa đảo 0.62] Kính gửi quý khách, đây là thông báo từ Ngân hàng MB. Để bảo vệ tài khoản của bạn, vui lòng tải ứng dụng Smart OTP mới tại [mbfakeapp.com]. Nếu ko, bạn sẽ ko thể thực hiện giao dịch. Cảm ơn quý khách!
-- [zalo_social_engineering, xác suất lừa đảo 0.48] Mình đang trực hỗ trợ CNTT, cảnh báo bảo mật vừa gắn với máy của bạn. Để tránh gián đoạn công việc, bạn cài ứng dụng điều khiển màn hình rồi gửi mã kết nối. Sau đó ở nguyên màn hình trong lúc mình kiể
+- [zalo_social_engineering, xác suất lừa đảo 0.47] Mình đang trực hỗ trợ CNTT, cảnh báo bảo mật vừa gắn với máy của bạn. Để tránh gián đoạn công việc, bạn cài ứng dụng điều khiển màn hình rồi gửi mã kết nối. Sau đó ở nguyên màn hình trong lúc mình kiể
 
 ## 6. Model đang nhìn vào đâu? Mẩu ký tự có trọng số lớn nhất
 
@@ -75,15 +76,15 @@ v1_raw (trước khi sửa):
 | 'mb'                 | ',0'     | ' mìn'      | 'anh/'                    |
 | ': '                 | ',00'    | 'xxxx'      | 'nh/c'                    |
 
-v3_plus_real_benign (sau khi sửa):
+v4_plus_no_accents (sau khi sửa):
 
 | bank_impersonation   | benign   | task_scam   | zalo_social_engineering   |
 |:---------------------|:---------|:------------|:--------------------------|
-| 'ban'                | ' r'     | '0k'        | '; '                      |
-| 'ba'                 | 'hơ'     | 'li'        | 'í '                      |
-| ': '                 | 'ất '    | ' li'       | ' anh'                    |
-| 'bank'               | 'ất'     | 'ink'       | 'nh/c'                    |
-| 'ank'                | 'hấ'     | 'link'      | '/chị'                    |
-| 'nk'                 | 'rấ'     | 'lin'       | 'anh/c'                   |
-| 'mb'                 | 'rất '   | ' 5'        | 'h/c'                     |
-| 'tp'                 | 'rất'    | 'mỗi '      | 'h/chị'                   |
+| ': '                 | ' r'     | '0k'        | '; '                      |
+| 'bank'               | ' ra'    | 'li'        | ' anh'                    |
+| 'ank'                | ' [MON'  | ' 5'        | 'h/ch'                    |
+| 'nk'                 | ' [M'    | 'lin'       | 'h/c'                     |
+| 'mb'                 | ' [MO'   | 'ink'       | 'anh/c'                   |
+| 'tp'                 | 'NEY'    | 'link'      | 'nh/c'                    |
+| 'acb'                | 'EY'     | ' 10'       | 'nh/ch'                   |
+| 'ban'                | 'EY]'    | ' li'       | ' anh/'                   |
