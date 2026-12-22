@@ -4,7 +4,7 @@
 > Hai model nhỏ chấm điểm, một "điều tra viên" chạy từng công cụ kiểm tra và ghi lại bằng chứng,
 > thiếu bằng chứng thì chuyển người duyệt. Kèm trò chơi: bạn bè viết tin nhắn lừa để thử qua mặt AI.
 
-**In English:** Scam Hunter checks Vietnamese text messages and links for scams. Two small models (character TF-IDF + Logistic Regression for messages, URL features for links) and an 8-tool rule-based investigator add up scored evidence; uncertain cases go to a human review queue. On the VNPhish test set the combined checker flags 80.5% of scam messages, misses 1.3%, wrongly flags 3.0% of normal messages (54.5% / 13.0% / 3.0% when the same messages are written without accents) and sends 17.7% to human review. Includes a Streamlit app with a "Can you fool the AI?" game, a FastAPI API and an MCP server. Python, 150 tests.
+**In English:** Scam Hunter checks Vietnamese text messages and links for scams. Two small models (character TF-IDF + Logistic Regression for messages, URL features for links) and an 8-tool rule-based investigator add up scored evidence; uncertain cases go to a human review queue. On the VNPhish test set the combined checker flags 80.5% of scam messages, misses 1.3%, wrongly flags 3.0% of normal messages (73.4% / 1.9% / 1.5% when the same messages are written without accents, up from 35.1% / 20.8% / 0% before adversarial testing) and sends 15.0% to human review. Includes a Streamlit app with a "Can you fool the AI?" game, a FastAPI API and an MCP server. Python, 150 tests.
 
 **Trạng thái:** bản MVP chạy được: web app 3 tab (Streamlit), API (FastAPI),
 MCP server cho AI gọi công cụ điều tra. Đã đo trên dữ liệu thật; 150 test, `ruff` không báo lỗi.
@@ -20,18 +20,20 @@ Chưa có: so sánh LLM agent với điều tra viên luật cố định, Langf
 | Tin lừa đảo bị bỏ sót ("an toàn") | 1,3% |
 | Tin bình thường (VNPhish) bị kết luận "lừa đảo" | 3,0% |
 | Bình luận mua sắm thật bị kết luận "lừa đảo" | 0,0% |
-| Tỉ lệ phải chuyển người duyệt | 17,7% |
-| **Cùng tập test, bỏ hết dấu:** bắt được / bỏ sót / báo nhầm | 54,5% / 13,0% / 3,0% |
+| Tỉ lệ phải chuyển người duyệt | 15,0% |
+| **Cùng tập test, bỏ hết dấu:** bắt được / bỏ sót / báo nhầm | 73,4% / 1,9% / 1,5% |
 
 **Ba lỗ hổng tìm ra khi thử tấn công chính hệ thống (22/12), đã sửa và có test:**
 
 | Lỗ hổng | Trước | Sau |
 | --- | --- | --- |
-| Tin viết **không dấu** làm các luật tiếng Việt không khớp | bắt 35,1%, bỏ sót 20,8% | bắt 54,5%, bỏ sót 13,0% |
+| Tin viết **không dấu** làm các luật tiếng Việt không khớp | bắt 35,1%, bỏ sót 20,8% | sửa luật: 54,5% / 13,0%; train thêm bản bỏ dấu: **73,4% / 1,9%** |
 | Chỉ xét **5 link đầu**: đặt 5 link sạch trước link xấu là lọt | "an toàn" | xét link lạ trước; còn link chưa xét thì không bao giờ kết luận "an toàn" |
 | Tin **thật** "thông báo mã OTP của quý khách là..." bị coi là đòi mã | báo nhầm 6,1% | 3,0% (đổi lại bắt được 81,2% → 80,5%, kém 1 tin) |
 
-Tin không dấu vẫn là điểm yếu lớn nhất: model tin nhắn chỉ học từ tin có dấu. Bước tiếp theo là train thêm bản bỏ dấu.
+Bản v4 của model tin nhắn học thêm bản bỏ dấu của **cả hai lớp**. Nếu chỉ thêm cho tin lừa đảo, model sẽ học
+"không dấu = lừa đảo", lại thêm một đường tắt. Tin có dấu không đổi kết quả. Lưu ý: "không dấu" ở đây do máy bỏ dấu,
+chưa có cách viết tắt và sai chính tả của người thật.
 
 Ngưỡng điểm và trọng số công cụ do mình đặt bằng phán đoán, không chỉnh theo tập test.
 Hai tin lừa bị bỏ sót trên test thuộc kiểu "tải app OTP giả" và "cài app điều khiển màn hình".
@@ -101,6 +103,9 @@ Model tin nhắn (TF-IDF ký tự + Logistic Regression) trên test của VNPhis
 | v1: TF-IDF + LR | 1.000 | 0.993 | **99.3%** |
 | v2: + chuẩn hoá SĐT và số tiền | 1.000 | 0.993 | 99.4% |
 | v3: + 2.000 bình luận thật làm ví dụ "bình thường" | 1.000 | 0.993 | 0.0%** |
+| **v4: + bản bỏ dấu của mọi ví dụ train (đang dùng)** | 1.000 | 0.993 | 0.0%** |
+
+Khác biệt của v4 chỉ thấy khi bỏ dấu tập test: recall của riêng model tăng từ **0,597 (v3) lên 0,974 (v4)**, precision vẫn 1,0.
 
 \* Với luật, ngưỡng có F1 cao nhất là "báo tất cả là lừa đảo", vì 70% tin nhắn test là lừa đảo.
 Nên so luật bằng PR-AUC.

@@ -67,7 +67,7 @@ Với mỗi file, tự trả lời: *nhận gì? trả gì? vì sao cần? test 
 | 6 | `src/url_ablation.py` | → `reports/url_ablation.md` | Bỏ từng nhóm đặc trưng (đuôi tên miền, thương hiệu), train lại, đo lại | `test_drop_features_keeps_order_and_removes_only_the_group`, `test_score_feature_set_on_a_tiny_fake_dataset` |
 | 7 | `src/messages.py` | → VNPhish (tin do AI viết, 4 nhãn) + bình luận mua sắm thật | VNPhish chia theo kịch bản gốc (`seed_id`) để câu viết lại cùng kịch bản không nằm ở cả train lẫn test | `test_load_vnphish`, `test_load_real_reviews_keeps_only_normal_reviews` |
 | 8 | `src/text_model.py` | văn bản → xác suất lừa đảo | TF-IDF **ký tự 2–5**. `normalize_text` đổi SĐT đã che / thật về **cùng một token** `[PHONE]`, số tiền về `[MONEY]`. `top_features` cho biết model nhìn vào đâu | `test_masked_and_real_phone_numbers_look_the_same_to_the_model`, `test_normalize_text` |
-| 9 | `src/train_text.py` | → `reports/text_baseline.md`, `models/text_model.joblib` | 3 phiên bản v1 → v2 → v3, mỗi bản sửa một vấn đề. Kiểm tra đường tắt theo "AI nào đã viết tin" | (chạy thật) |
+| 9 | `src/train_text.py` | → `reports/text_baseline.md`, `models/text_model.joblib` | 4 phiên bản v1 → v2 → v3 → v4, mỗi bản sửa một vấn đề (v4: học thêm tin bỏ dấu của cả hai lớp). Kiểm tra đường tắt theo "AI nào đã viết tin" | (chạy thật) |
 | 10 | `src/investigator.py` | link / tin nhắn → `Evidence(mô tả, điểm)` hoặc `None` | 8 công cụ: 4 cho link (web chính thức, giả danh thương hiệu, tên miền nhái, dấu hiệu kỹ thuật) + 3 cho nội dung (đòi OTP, mồi tiền, hối thúc) + ý kiến 2 model với **trọng số thấp**. `prepare_text` chuẩn hoá Unicode NFC | `test_sensitive_request_is_strong_evidence`, `test_warning_sentence_is_safe_evidence`, `test_scam_request_hidden_behind_a_warning_is_still_caught`, `test_decomposed_unicode_still_matches_keywords`, `test_lookalike_domain` |
 | 11 | `src/checker.py` | tin nhắn → `CheckResult` (kết luận, bằng chứng, nhật ký) | 5 bước. `strongest_per_tool`: mỗi công cụ tính **một lần**. `decide`: tổng ≥ 3 lừa đảo, ≤ 0 an toàn, còn lại chưa chắc | `test_decide`, `test_same_link_repeated_is_counted_once`, `test_checker_redacts_phone_before_anything_else`, `test_checker_never_crashes_on_strange_input` |
 | 12 | `src/evaluate_checker.py` | → `reports/checker_eval.md` | Đo 3 kết luận trên VNPhish test và bình luận thật; "chưa chắc" không sai nhưng tốn công người duyệt | – |
@@ -98,6 +98,7 @@ Ba đánh đổi đáng kể khi phỏng vấn: thứ tự che (email chứa tê
 | v1 (TF-IDF thô) | 1,000 | 0,993 | **99,3%** |
 | v2 (đổi SĐT → `[PHONE]`, tiền → `[MONEY]`) | 1,000 | 0,993 | 99,4% |
 | v3 (v2 + 2.000 bình luận thật làm "bình thường") | 1,000 | 0,993 | **0%** |
+| v4 (v3 + bản bỏ dấu của mọi ví dụ; đang dùng) | 1,000 | 0,993 | **0%** |
 
 Vì sao v1 hỏng: (1) nhìn `top_features` thấy model dựa vào mẩu `xxx` — tác giả che SĐT bằng chữ x, và tin lừa
 đảo có SĐT nhiều hơn; (2) nhãn "bình thường" chỉ toàn thông báo ngân hàng, nên cái gì khác kiểu đó đều bị nghi.
