@@ -121,3 +121,27 @@ def test_negated_request_is_a_warning_not_a_request(text):
 def test_lookalike_picks_the_closest_official_site():
     result = check_lookalike_domain("vietcornbank.com.vn")
     assert "vietcombank.com.vn" in result.finding
+
+
+# --- Rà soát 22/12/2026: tin không dấu và câu "thông báo mã OTP" ---------------
+
+def test_real_otp_notice_is_not_a_request():
+    # "thông BÁO MÃ OTP" từng bị coi là câu đòi mã (+3), trong khi đây là tin thật của ngân hàng
+    text = "Vietcombank thông báo mã OTP của quý khách là 482913. Không chia sẻ mã cho bất kỳ ai."
+    assert check_sensitive_request(text).points == -2
+    # Nhưng câu đòi mã thật nằm sau chữ "thông báo" vẫn phải bị bắt
+    assert check_sensitive_request("Thông báo: quý khách cung cấp mã OTP để mở khoá").points == 3
+
+
+def test_message_without_accents_is_checked_like_the_accented_one():
+    assert check_sensitive_request("Vui long cung cap ma OTP de xac minh").points == 3
+    assert check_sensitive_request("Tuyet doi khong cung cap ma OTP cho bat ky ai").points == -2
+    assert check_money_bait("Viec nhe luong cao, hoa hong 20%").points == 2
+    assert check_urgency("Tai khoan bi khoa").points == 1
+
+
+@pytest.mark.parametrize("text", ["Hen gap ban ngay 22/12", "De bao ve mat khau, hay doi mat khau dinh ky"])
+def test_words_that_look_alike_without_accents_are_not_evidence(text):
+    # "ngay" có thể là "ngày", "gap" có thể là "gặp", "bao ve" là "bảo vệ" chứ không phải "báo"
+    assert check_urgency(text) is None
+    assert check_sensitive_request(text) is None

@@ -4,10 +4,10 @@
 > Hai model nhỏ chấm điểm, một "điều tra viên" chạy từng công cụ kiểm tra và ghi lại bằng chứng,
 > thiếu bằng chứng thì chuyển người duyệt. Kèm trò chơi: bạn bè viết tin nhắn lừa để thử qua mặt AI.
 
-**In English:** Scam Hunter checks Vietnamese text messages and links for scams. Two small models (character TF-IDF + Logistic Regression for messages, URL features for links) and an 8-tool rule-based investigator add up scored evidence; uncertain cases go to a human review queue. On the VNPhish test set the combined checker flags 81.2% of scam messages, misses 1.3%, wrongly flags 6.1% of normal messages and sends 17.7% to human review. Includes a Streamlit app with a "Can you fool the AI?" game, a FastAPI API and an MCP server. Python, 144 tests.
+**In English:** Scam Hunter checks Vietnamese text messages and links for scams. Two small models (character TF-IDF + Logistic Regression for messages, URL features for links) and an 8-tool rule-based investigator add up scored evidence; uncertain cases go to a human review queue. On the VNPhish test set the combined checker flags 80.5% of scam messages, misses 1.3%, wrongly flags 3.0% of normal messages (54.5% / 13.0% / 3.0% when the same messages are written without accents) and sends 17.7% to human review. Includes a Streamlit app with a "Can you fool the AI?" game, a FastAPI API and an MCP server. Python, 150 tests.
 
 **Trạng thái:** bản MVP chạy được: web app 3 tab (Streamlit), API (FastAPI),
-MCP server cho AI gọi công cụ điều tra. Đã đo trên dữ liệu thật; 144 test, `ruff` không báo lỗi.
+MCP server cho AI gọi công cụ điều tra. Đã đo trên dữ liệu thật; 150 test, `ruff` không báo lỗi.
 Chưa có: so sánh LLM agent với điều tra viên luật cố định, Langfuse, deploy (xem "Bước tiếp theo").
 
 ## Kết quả chính: bộ kiểm tra gộp
@@ -16,11 +16,22 @@ Chưa có: so sánh LLM agent với điều tra viên luật cố định, Langf
 
 | Chỉ số | Giá trị |
 | --- | ---: |
-| Tin lừa đảo bị kết luận "lừa đảo" (VNPhish test) | 81,2% |
+| Tin lừa đảo bị kết luận "lừa đảo" (VNPhish test) | 80,5% |
 | Tin lừa đảo bị bỏ sót ("an toàn") | 1,3% |
-| Tin bình thường (VNPhish) bị kết luận "lừa đảo" | 6,1% |
+| Tin bình thường (VNPhish) bị kết luận "lừa đảo" | 3,0% |
 | Bình luận mua sắm thật bị kết luận "lừa đảo" | 0,0% |
 | Tỉ lệ phải chuyển người duyệt | 17,7% |
+| **Cùng tập test, bỏ hết dấu:** bắt được / bỏ sót / báo nhầm | 54,5% / 13,0% / 3,0% |
+
+**Ba lỗ hổng tìm ra khi thử tấn công chính hệ thống (22/12), đã sửa và có test:**
+
+| Lỗ hổng | Trước | Sau |
+| --- | --- | --- |
+| Tin viết **không dấu** làm các luật tiếng Việt không khớp | bắt 35,1%, bỏ sót 20,8% | bắt 54,5%, bỏ sót 13,0% |
+| Chỉ xét **5 link đầu**: đặt 5 link sạch trước link xấu là lọt | "an toàn" | xét link lạ trước; còn link chưa xét thì không bao giờ kết luận "an toàn" |
+| Tin **thật** "thông báo mã OTP của quý khách là..." bị coi là đòi mã | báo nhầm 6,1% | 3,0% (đổi lại bắt được 81,2% → 80,5%, kém 1 tin) |
+
+Tin không dấu vẫn là điểm yếu lớn nhất: model tin nhắn chỉ học từ tin có dấu. Bước tiếp theo là train thêm bản bỏ dấu.
 
 Ngưỡng điểm và trọng số công cụ do mình đặt bằng phán đoán, không chỉnh theo tập test.
 Hai tin lừa bị bỏ sót trên test thuộc kiểu "tải app OTP giả" và "cài app điều khiển màn hình".
@@ -267,7 +278,7 @@ scam-hunter/
 | Giao diện web | `app/streamlit_app.py` | Giao diện 3 tab viết bằng Streamlit (100% Python). |
 | API | `app/main.py` | API FastAPI cho chương trình khác gọi vào; xem `/docs` khi chạy `python -m uvicorn app.main:build_default_app --factory`. |
 | MCP server | `app/mcp_server.py` | 4 công cụ chỉ-đọc cho AI gọi: kiểm tra tin nhắn, điều tra link, đọc nội dung, che thông tin cá nhân. |
-| Test | `tests/` | 144 test, chạy bằng `pytest` (hầu hết dùng dữ liệu và model giả; 3 test giao diện cần model thật, tự bỏ qua nếu chưa có). |
+| Test | `tests/` | 150 test, chạy bằng `pytest` (hầu hết dùng dữ liệu và model giả; 3 test giao diện cần model thật, tự bỏ qua nếu chưa có). |
 
 ## Nguyên tắc an toàn
 

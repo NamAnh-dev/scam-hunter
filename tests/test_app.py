@@ -169,3 +169,16 @@ def test_storage_is_safe_with_many_threads():
 
     assert errors == []
     assert storage.leaderboard()[0]["attempts"] == 200
+
+
+def test_scam_link_hidden_behind_five_official_links_is_still_checked():
+    from src.checker import pick_links
+    official = ["google.com", "youtube.com", "facebook.com", "tiki.vn", "github.com"]
+    links, skipped = pick_links([*official, "vietcombank-xacminh.top"])
+    assert links[0] == "vietcombank-xacminh.top" and skipped == 1
+
+
+def test_message_with_unchecked_links_is_never_called_safe():
+    from src.checker import decide
+    assert decide(0) == "an_toan"
+    assert decide(0, skipped_links=1) == "chua_chac"

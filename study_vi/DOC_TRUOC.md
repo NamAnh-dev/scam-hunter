@@ -20,9 +20,9 @@ tra viết bằng luật, mỗi bằng chứng có điểm, cộng lại ra 3 k�
 
 | Kết quả bộ kiểm tra gộp (`checker_eval.md`) | Số |
 | --- | ---: |
-| Tin lừa đảo (VNPhish test) bị kết luận "lừa đảo" | **81,2%** |
+| Tin lừa đảo (VNPhish test) bị kết luận "lừa đảo" | **80,5%** |
 | Tin lừa đảo bị bỏ sót (kết luận "an toàn") | **1,3%** |
-| Tin bình thường (VNPhish) bị kết luận "lừa đảo" | 6,1% |
+| Tin bình thường (VNPhish) bị kết luận "lừa đảo" | 3,0% |
 | Bình luận mua sắm **thật** bị kết luận "lừa đảo" | 0,0% (2.867 bình luận) |
 | Tỉ lệ phải chuyển người duyệt | 17,7% |
 
@@ -172,7 +172,7 @@ Các bảng chính đã ở mục 5. Thêm:
 cd D:\Kaggle\Project\scam-hunter
 python -m venv venv; .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python -m pytest -q                       # 144 test, không cần dữ liệu thật
+python -m pytest -q                       # 150 test, không cần dữ liệu thật
 python -m src.train_text                  # cần VNPhish + ViSpamReviews (xem README)
 python -m src.train_url                   # cần PhishVN: data/raw/phishvn/dataset_url.csv
 python -m src.url_ablation
@@ -234,7 +234,7 @@ File PhishVN bạn đã tải về nằm ở `D:\Inbox\PhishVN_v3.1.1_open.zip` 
 > - Found shortcut learning: a 0.99-F1 text model flagged 99% of real reviews because it keyed on masked phone
 >   numbers ("xxx"); fixed with text normalization and real negative examples.
 > - Showed a 0.92 PR-AUC URL model mostly learned "`.vn` = safe" (catching 6–36% of `.vn` phishing) via per-group
->   evaluation and ablation; exposed the tools to LLM agents through an MCP server. 144 tests, CI.
+>   evaluation and ablation; exposed the tools to LLM agents through an MCP server. 150 tests, CI.
 
 ## 12. Tự kiểm tra trước khi sang FakeBill
 
